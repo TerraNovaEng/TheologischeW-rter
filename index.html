@@ -30,11 +30,11 @@
             </div>
             <!-- View Mode Switcher -->
             <div class="flex flex-wrap bg-slate-900 p-1 rounded-lg border border-slate-700">
-                <button @click="viewMode = 'list'" :class="viewMode === 'list' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'" class="px-3 py-2 rounded-md text-sm font-medium transition">List</button>
-                <button @click="viewMode = 'cards'" :class="viewMode === 'cards' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'" class="px-3 py-2 rounded-md text-sm font-medium transition">Flashcards</button>
-                <button @click="viewMode = 'quiz'; initQuiz()" :class="viewMode === 'quiz' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'" class="px-3 py-2 rounded-md text-sm font-medium transition">Quiz</button>
-                <button @click="viewMode = 'builder'" :class="viewMode === 'builder' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'" class="px-3 py-2 rounded-md text-sm font-medium transition">Sentence Builder</button>
-                <button @click="viewMode = 'memory'; initMemoryGame()" :class="viewMode === 'memory' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'" class="px-3 py-2 rounded-md text-sm font-medium transition">Memory Match</button>
+                <button @click="switchView('list')" :class="viewMode === 'list' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'" class="px-3 py-2 rounded-md text-sm font-medium transition">List</button>
+                <button @click="switchView('cards')" :class="viewMode === 'cards' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'" class="px-3 py-2 rounded-md text-sm font-medium transition">Flashcards</button>
+                <button @click="switchView('quiz'); initQuiz()" :class="viewMode === 'quiz' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'" class="px-3 py-2 rounded-md text-sm font-medium transition">Quiz</button>
+                <button @click="switchView('builder')" :class="viewMode === 'builder' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'" class="px-3 py-2 rounded-md text-sm font-medium transition">Sentence Builder</button>
+                <button @click="switchView('memory'); initMemoryGame()" :class="viewMode === 'memory' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'" class="px-3 py-2 rounded-md text-sm font-medium transition">Memory Match</button>
             </div>
         </div>
     </header>
@@ -45,7 +45,7 @@
         <!-- Controls: Search, Filters & Bookmarks (Hidden in special modes) -->
         <div class="flex flex-col md:flex-row gap-4 mb-8 items-center" x-show="viewMode !== 'memory' && viewMode !== 'quiz' && viewMode !== 'builder'">
             <div class="relative flex-1 w-full">
-                <input type="text" x-model="searchQuery" placeholder="Search German term, English meaning, or number..." 
+                <input type="text" x-model="searchQuery" placeholder="Search German term, English meaning, or number..."
                     class="w-full bg-slate-800 border border-slate-700 rounded-lg px-4 py-3 pl-10 text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition">
                 <svg class="w-5 h-5 text-slate-500 absolute left-3 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
             </div>
@@ -254,7 +254,7 @@
         <!-- MULTIPLE CHOICE QUIZ VIEW -->
         <div x-show="viewMode === 'quiz'" class="max-w-xl mx-auto bg-slate-800 border border-slate-700 rounded-2xl p-8 shadow-xl">
             <div class="flex justify-between items-center mb-6 border-b border-slate-700 pb-4">
-                <span class="text-sm text-slate-400">Question <span x-text="quizIndex + 1"></span> of 10</span>
+                <span class="text-sm text-slate-400">Question <span x-text="quizIndex + 1"></span> of <span x-text="quizPool.length"></span></span>
                 <span class="text-sm font-bold text-amber-400">Score: <span x-text="quizScore"></span></span>
             </div>
             <template x-if="!quizFinished">
@@ -266,15 +266,32 @@
                     </div>
                     <div class="space-y-3">
                         <template x-for="option in currentQuizOptions" :key="option">
-                            <button @click="answerQuiz(option)" class="w-full text-left bg-slate-900 border border-slate-700 hover:border-amber-500 p-4 rounded-xl text-white font-medium transition" x-text="option"></button>
+                            <button
+                                @click="answerQuiz(option)"
+                                :disabled="quizLocked"
+                                :class="{
+                                    'bg-emerald-950/70 border-emerald-500 text-emerald-200': quizLastResult && option === currentQuizQuestion.meaning,
+                                    'bg-red-950/70 border-red-500 text-red-200': quizLastResult && !quizLastResult.correct && option === quizSelected,
+                                    'bg-slate-900 border-slate-700 hover:border-amber-500 text-white': !quizLastResult || (option !== currentQuizQuestion.meaning && option !== quizSelected)
+                                }"
+                                class="w-full text-left border p-4 rounded-xl font-medium transition disabled:cursor-default"
+                                x-text="option">
+                            </button>
                         </template>
                     </div>
+
+                    <template x-if="quizLastResult">
+                        <div class="mt-5 p-4 rounded-xl border text-sm font-medium"
+                             :class="quizLastResult.correct ? 'bg-emerald-950/50 border-emerald-600 text-emerald-200' : 'bg-red-950/50 border-red-600 text-red-200'">
+                            <span x-text="quizLastResult.correct ? '✅ Right!' : '❌ Wrong — Correct meaning: ' + quizLastResult.expected"></span>
+                        </div>
+                    </template>
                 </div>
             </template>
             <template x-if="quizFinished">
                 <div class="text-center py-6">
                     <h3 class="text-2xl font-bold mb-2">🎯 Quiz Completed!</h3>
-                    <p class="text-slate-300 mb-6">You scored <span class="font-bold text-amber-400" x-text="quizScore"></span> out of 10.</p>
+                    <p class="text-slate-300 mb-6">You scored <span class="font-bold text-amber-400" x-text="quizScore"></span> out of <span x-text="quizPool.length"></span>.</p>
                     <button @click="initQuiz()" class="bg-amber-600 hover:bg-amber-500 text-white px-6 py-3 rounded-xl font-medium transition shadow">Play Again</button>
                 </div>
             </template>
@@ -321,7 +338,7 @@
 
             <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-6 gap-3">
                 <template x-for="card in memoryCards" :key="card.id">
-                    <div @click="flipCard(card)" 
+                    <div @click="flipCard(card)"
                          class="h-28 bg-slate-800 border-2 rounded-xl flex items-center justify-center p-3 text-center cursor-pointer transition transform duration-300 select-none shadow-md"
                          :class="{
                             'border-slate-700 hover:border-amber-500 bg-slate-800': !card.flipped && !card.matched,
@@ -372,7 +389,7 @@
                 feedback: null,
                 builderPage: 0,
                 pageSize: 25,
-                
+
                 // Toolbox Pagination States
                 connPage: 0,
                 verbPage: 0,
@@ -384,7 +401,7 @@
                     verbs: [],
                     particles: []
                 },
-                
+
                 // Quiz State
                 quizIndex: 0,
                 quizScore: 0,
@@ -392,6 +409,10 @@
                 currentQuizQuestion: { num: 0, german: '', meaning: '' },
                 currentQuizOptions: [],
                 quizPool: [],
+                quizSelected: null,
+                quizLastResult: null,
+                quizLocked: false,
+                quizAdvanceTimeout: null,
 
                 // Memory Match State
                 memoryPairCount: 8,
@@ -406,133 +427,158 @@
                 timerInterval: null,
                 previewTimeout: null,
 
-              async initData() {
-    // 1. Load Main Vocabulary (words.JSON and words2.JSON)
-    try {
-        let [res1, res2] = await Promise.all([
-            fetch('words.JSON').catch(() => null),
-            fetch('words2.JSON').catch(() => null)
-        ]);
+                switchView(mode) {
+                    if (this.quizAdvanceTimeout) {
+                        clearTimeout(this.quizAdvanceTimeout);
+                        this.quizAdvanceTimeout = null;
+                    }
+                    this.quizLocked = false;
+                    this.viewMode = mode;
+                },
 
-        let combinedRawData = {};
-        let nextNum = 1;
+                async initData() {
+                    try {
+                        let [res1, res2] = await Promise.all([
+                            fetch('words.JSON').catch(() => null),
+                            fetch('words2.JSON').catch(() => null)
+                        ]);
 
-        if (res1 && res1.ok) {
-            let data1 = await res1.json();
-            // Flatten or normalize words.json into a key-value map
-            combinedRawData = this.flattenToMap(data1, nextNum);
-            nextNum = Object.keys(combinedRawData).length + 1;
-        }
+                        let combinedRawData = {};
+                        let nextNum = 1;
 
-        if (res2 && res2.ok) {
-            let data2 = await res2.json();
-            let flattened2 = this.flattenToMap(data2, nextNum);
-            // Merge both datasets
-            combinedRawData = { ...combinedRawData, ...flattened2 };
-        }
+                        if (res1 && res1.ok) {
+                            let data1 = await res1.json();
+                            combinedRawData = this.flattenToMap(data1, nextNum);
+                            nextNum = Object.keys(combinedRawData).length + 1;
+                        }
 
-        if (Object.keys(combinedRawData).length > 0) {
-            this.sections = this.formatRawWordsToSections(combinedRawData);
-            this.dataSource = res2 && res2.ok ? 'words.JSON + words2.JSON' : 'words.JSON';
-        } else {
-            throw new Error('No valid data found');
-        }
-    } catch (e) {
-        const fallbackWords = {
-            "1": { "german": "die Ewigkeit", "english": "Eternity / everlasting" },
-            "2": { "article": "die", "noun": "Erlösung", "english": "Redemption / salvation" }
-        };
-        this.sections = this.formatRawWordsToSections(fallbackWords);
-        this.dataSource = 'Fallback Array';
-    }
+                        if (res2 && res2.ok) {
+                            let data2 = await res2.json();
+                            let flattened2 = this.flattenToMap(data2, nextNum);
+                            combinedRawData = { ...combinedRawData, ...flattened2 };
+                        }
 
-    // 2. Load Grammar Toolbox Files...
-    const backupToolbox = {
-        connectors: ['ich', 'du', 'er', 'sie', 'wir', 'ihr', 'der', 'die', 'das', 'und', 'aber', 'weil', 'dass', 'wenn', 'oder', 'nicht', 'mit', 'für', 'von', 'zu'],
-        verbs: ['ist', 'hat', 'wird', 'kann', 'soll', 'glaubt', 'spricht', 'sieht', 'weiß', 'gibt', 'lebt', 'sucht'],
-        particles: ['doch', 'mal', 'ja', 'schon', 'eigentlich', 'denn', 'etwa']
-    };
+                        if (Object.keys(combinedRawData).length > 0) {
+                            this.sections = this.formatRawWordsToSections(combinedRawData);
+                            this.dataSource = res2 && res2.ok ? 'words.JSON + words2.JSON' : 'words.JSON';
+                        } else {
+                            throw new Error('No valid data found');
+                        }
+                    } catch (e) {
+                        const fallbackWords = {
+                            "1": { "german": "die Ewigkeit", "english": "Eternity / everlasting" },
+                            "2": { "article": "die", "noun": "Erlösung", "english": "Redemption / salvation" },
+                            "3": { "german": "das Fundament", "english": "Foundation" },
+                            "4": { "german": "der Keller", "english": "Basement" }
+                        };
+                        this.sections = this.formatRawWordsToSections(fallbackWords);
+                        this.dataSource = 'Fallback Array';
+                    }
 
-    try {
-        let [connRes, modRes, verbRes] = await Promise.all([
-            fetch('connectors.JSON').catch(() => null),
-            fetch('modals.JSON').catch(() => null),
-            fetch('verbs.JSON').catch(() => null)
-        ]);
+                    const backupToolbox = {
+                        connectors: ['ich', 'du', 'er', 'sie', 'wir', 'ihr', 'der', 'die', 'das', 'und', 'aber', 'weil', 'dass', 'wenn', 'oder', 'nicht', 'mit', 'für', 'von', 'zu'],
+                        verbs: ['ist', 'hat', 'wird', 'kann', 'soll', 'glaubt', 'spricht', 'sieht', 'weiß', 'gibt', 'lebt', 'sucht'],
+                        particles: ['doch', 'mal', 'ja', 'schon', 'eigentlich', 'denn', 'etwa']
+                    };
 
-        let connData = connRes && connRes.ok ? await connRes.json() : null;
-        let modData = modRes && modRes.ok ? await modRes.json() : null;
-        let verbData = verbRes && verbRes.ok ? await verbRes.json() : null;
+                    try {
+                        let [connRes, modRes, verbRes] = await Promise.all([
+                            fetch('connectors.JSON').catch(() => null),
+                            fetch('modals.JSON').catch(() => null),
+                            fetch('verbs.JSON').catch(() => null)
+                        ]);
 
-        this.grammarToolbox.connectors = normalizeToolbox(connData, backupToolbox.connectors);
-        this.grammarToolbox.particles = normalizeToolbox(modData, backupToolbox.particles);
-        this.grammarToolbox.verbs = normalizeToolbox(verbData, backupToolbox.verbs);
-    } catch (err) {
-        this.grammarToolbox.connectors = backupToolbox.connectors;
-        this.grammarToolbox.particles = backupToolbox.particles;
-        this.grammarToolbox.verbs = backupToolbox.verbs;
-    }
-},
+                        let connData = connRes && connRes.ok ? await connRes.json() : null;
+                        let modData = modRes && modRes.ok ? await modRes.json() : null;
+                        let verbData = verbRes && verbRes.ok ? await verbRes.json() : null;
 
-// Helper to normalize any input format into a uniform dictionary map
-flattenToMap(rawObj, startNum = 1) {
-    let map = {};
-    let currentIdx = startNum;
+                        this.grammarToolbox.connectors = normalizeToolbox(connData, backupToolbox.connectors);
+                        this.grammarToolbox.particles = normalizeToolbox(modData, backupToolbox.particles);
+                        this.grammarToolbox.verbs = normalizeToolbox(verbData, backupToolbox.verbs);
+                    } catch (err) {
+                        this.grammarToolbox.connectors = backupToolbox.connectors;
+                        this.grammarToolbox.particles = backupToolbox.particles;
+                        this.grammarToolbox.verbs = backupToolbox.verbs;
+                    }
+                },
 
-    if (Array.isArray(rawObj)) {
-        rawObj.forEach((item) => {
-            let num = item.num || currentIdx++;
-            let german = item.german || item.deutsch || (item.article && item.noun ? `${item.article} ${item.noun}` : item.noun || '');
-            let english = item.english || item.meaning || '';
-            map[num] = { german, english };
-        });
-    } else if (rawObj && typeof rawObj === 'object') {
-        Object.keys(rawObj).forEach((k) => {
-            let item = rawObj[k];
-            let num = !isNaN(k) ? parseInt(k, 10) : currentIdx++;
-            let german = item.german || item.deutsch || (item.article && item.noun ? `${item.article} ${item.noun}` : item.noun || '');
-            let english = item.english || item.meaning || '';
-            map[num] = { german, english };
-        });
-    }
-    return map;
-},
+                async loadCustomFile(event) {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    try {
+                        const text = await file.text();
+                        const parsed = JSON.parse(text);
+                        const map = this.flattenToMap(parsed, 1);
+                        if (Object.keys(map).length > 0) {
+                            this.sections = this.formatRawWordsToSections(map);
+                            this.dataSource = file.name;
+                            this.currentCardIndex = 0;
+                            this.builderPage = 0;
+                        }
+                    } catch (err) {
+                        console.error('Failed to load custom JSON file:', err);
+                    }
+                },
 
-formatRawWordsToSections(rawObj) {
-    if (Array.isArray(rawObj) && rawObj.length > 0 && rawObj[0].words) {
-        return rawObj;
-    }
-    
-    let flatArray = [];
-    let keys = Object.keys(rawObj).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
-    
-    keys.forEach((k, idx) => {
-        let item = rawObj[k];
-        let parsedNum = parseInt(k, 10);
-        let germanText = item.german || (item.article && item.noun ? `${item.article} ${item.noun}` : item.noun || '');
-        let meaningText = item.english || item.meaning || '';
-        
-        flatArray.push({
-            num: !isNaN(parsedNum) ? parsedNum : (idx + 1),
-            german: germanText,
-            meaning: meaningText,
-            type: 'Term'
-        });
-    });
+                flattenToMap(rawObj, startNum = 1) {
+                    let map = {};
+                    let currentIdx = startNum;
 
-    let chunks = [];
-    for (let i = 0; i < flatArray.length; i += 25) {
-        let chunkWords = flatArray.slice(i, i + 25);
-        let startNum = chunkWords[0].num;
-        let endNum = chunkWords[chunkWords.length - 1].num;
-        chunks.push({
-            id: 'sec_' + (chunks.length + 1),
-            name: `Section ${chunks.length + 1} (${startNum}–${endNum})`,
-            words: chunkWords
-        });
-    }
-    return chunks;
-},
+                    if (Array.isArray(rawObj)) {
+                        rawObj.forEach((item) => {
+                            let num = item.num || currentIdx++;
+                            let german = item.german || item.deutsch || (item.article && item.noun ? `${item.article} ${item.noun}` : item.noun || '');
+                            let english = item.english || item.meaning || '';
+                            map[num] = { german, english };
+                        });
+                    } else if (rawObj && typeof rawObj === 'object') {
+                        Object.keys(rawObj).forEach((k) => {
+                            let item = rawObj[k];
+                            let num = !isNaN(k) ? parseInt(k, 10) : currentIdx++;
+                            let german = item.german || item.deutsch || (item.article && item.noun ? `${item.article} ${item.noun}` : item.noun || '');
+                            let english = item.english || item.meaning || '';
+                            map[num] = { german, english };
+                        });
+                    }
+                    return map;
+                },
+
+                formatRawWordsToSections(rawObj) {
+                    if (Array.isArray(rawObj) && rawObj.length > 0 && rawObj[0].words) {
+                        return rawObj;
+                    }
+
+                    let flatArray = [];
+                    let keys = Object.keys(rawObj).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
+
+                    keys.forEach((k, idx) => {
+                        let item = rawObj[k];
+                        let parsedNum = parseInt(k, 10);
+                        let germanText = item.german || (item.article && item.noun ? `${item.article} ${item.noun}` : item.noun || '');
+                        let meaningText = item.english || item.meaning || '';
+
+                        flatArray.push({
+                            num: !isNaN(parsedNum) ? parsedNum : (idx + 1),
+                            german: germanText,
+                            meaning: meaningText,
+                            type: 'Term'
+                        });
+                    });
+
+                    let chunks = [];
+                    for (let i = 0; i < flatArray.length; i += 25) {
+                        let chunkWords = flatArray.slice(i, i + 25);
+                        let startNum = chunkWords[0].num;
+                        let endNum = chunkWords[chunkWords.length - 1].num;
+                        chunks.push({
+                            id: 'sec_' + (chunks.length + 1),
+                            name: `Section ${chunks.length + 1} (${startNum}–${endNum})`,
+                            words: chunkWords
+                        });
+                    }
+                    return chunks;
+                },
+
                 speak(text) {
                     let utteranceText = typeof text === 'string' ? text : this.builtSentenceText;
                     if ('speechSynthesis' in window && utteranceText) {
@@ -703,8 +749,8 @@ formatRawWordsToSections(rawObj) {
                     let q = this.searchQuery.toLowerCase();
                     return this.sections.map(sec => {
                         let filteredWords = sec.words.filter(w => {
-                            let matchesSearch = w.german.toLowerCase().includes(q) || 
-                                                w.meaning.toLowerCase().includes(q) || 
+                            let matchesSearch = w.german.toLowerCase().includes(q) ||
+                                                w.meaning.toLowerCase().includes(q) ||
                                                 w.num.toString().includes(q);
                             let matchesSection = this.selectedSection === 'all' || sec.id === this.selectedSection;
                             let matchesStar = !this.showStarredOnly || this.starredWords.includes(w.num);
@@ -759,12 +805,19 @@ formatRawWordsToSections(rawObj) {
                 },
 
                 initQuiz() {
+                    if (this.quizAdvanceTimeout) {
+                        clearTimeout(this.quizAdvanceTimeout);
+                        this.quizAdvanceTimeout = null;
+                    }
                     let pool = [...this.allFlattenedWords];
                     pool.sort(() => Math.random() - 0.5);
                     this.quizPool = pool.slice(0, 10);
                     this.quizIndex = 0;
                     this.quizScore = 0;
                     this.quizFinished = false;
+                    this.quizSelected = null;
+                    this.quizLastResult = null;
+                    this.quizLocked = false;
                     this.loadQuizQuestion();
                 },
 
@@ -773,57 +826,82 @@ formatRawWordsToSections(rawObj) {
                         this.quizFinished = true;
                         return;
                     }
+                    this.quizSelected = null;
+                    this.quizLastResult = null;
+                    this.quizLocked = false;
                     this.currentQuizQuestion = this.quizPool[this.quizIndex];
+
                     let correctMeaning = this.currentQuizQuestion.meaning;
-                    let distractors = this.allFlattenedWords.filter(w => w.meaning !== correctMeaning).map(w => w.meaning);
-                    distractors.sort(() => Math.random() - 0.5);
-                    let options = [correctMeaning, ...distractors.slice(0, 3)];
+                    let uniqueDistractors = Array.from(
+                        new Set(
+                            this.allFlattenedWords
+                                .map(w => w.meaning)
+                                .filter(m => m && m !== correctMeaning)
+                        )
+                    );
+                    uniqueDistractors.sort(() => Math.random() - 0.5);
+                    let options = [correctMeaning, ...uniqueDistractors.slice(0, 3)];
                     this.currentQuizOptions = options.sort(() => Math.random() - 0.5);
                 },
 
                 answerQuiz(selectedOption) {
-                    if (selectedOption === this.currentQuizQuestion.meaning) {
+                    if (this.quizLocked) return;
+                    this.quizLocked = true;
+                    this.quizSelected = selectedOption;
+
+                    const isCorrect = selectedOption === this.currentQuizQuestion.meaning;
+                    if (isCorrect) {
                         this.quizScore++;
                     }
-                    this.quizIndex++;
-                    this.loadQuizQuestion();
+
+                    this.quizLastResult = {
+                        correct: isCorrect,
+                        chosen: selectedOption,
+                        expected: this.currentQuizQuestion.meaning
+                    };
+
+                    this.quizAdvanceTimeout = setTimeout(() => {
+                        this.quizSelected = null;
+                        this.quizLastResult = null;
+                        this.quizLocked = false;
+                        this.quizIndex++;
+                        this.loadQuizQuestion();
+                    }, 900);
                 },
 
-    initMemoryGame() {
-    if (this.timerInterval) clearInterval(this.timerInterval);
-    if (this.previewTimeout) clearTimeout(this.previewTimeout);
-    this.sprintSeconds = 0;
-    
-    let allWords = [...this.allFlattenedWords];
-    allWords.sort(() => Math.random() - 0.5);
-    this.totalPairs = Math.min(this.memoryPairCount, allWords.length);
-    let selectedWords = allWords.slice(0, this.totalPairs);
-    
-    let cards = [];
-    selectedWords.forEach((word, index) => {
-        cards.push({ id: 'g_' + index, pairId: index, text: word.german, flipped: true, matched: false });
-        cards.push({ id: 'm_' + index, pairId: index, text: word.meaning, flipped: true, matched: false });
-    });
-    
-    this.memoryCards = cards.sort(() => Math.random() - 0.5);
-    this.flippedCards = [];
-    this.matchedPairs = 0;
-    this.memoryMoves = 0;
-    this.isChecking = true; // Lock the board during preview
+                initMemoryGame() {
+                    if (this.timerInterval) clearInterval(this.timerInterval);
+                    if (this.previewTimeout) clearTimeout(this.previewTimeout);
+                    this.sprintSeconds = 0;
 
-    // Flip them back face down after 5 seconds and start the game/timer
-    this.previewTimeout = setTimeout(() => {
-        this.memoryCards.forEach(card => card.flipped = false);
-        this.isChecking = false; // Unlock the board
+                    let allWords = [...this.allFlattenedWords];
+                    allWords.sort(() => Math.random() - 0.5);
+                    this.totalPairs = Math.min(this.memoryPairCount, allWords.length);
+                    let selectedWords = allWords.slice(0, this.totalPairs);
 
-        // Start sprint timer if enabled
-        if (this.enableSprintTimer) {
-            this.timerInterval = setInterval(() => {
-                if (this.matchedPairs < this.totalPairs) this.sprintSeconds++;
-            }, 1000);
-        }
-    }, 10000);
-},
+                    let cards = [];
+                    selectedWords.forEach((word, index) => {
+                        cards.push({ id: 'g_' + index, pairId: index, text: word.german, flipped: true, matched: false });
+                        cards.push({ id: 'm_' + index, pairId: index, text: word.meaning, flipped: true, matched: false });
+                    });
+
+                    this.memoryCards = cards.sort(() => Math.random() - 0.5);
+                    this.flippedCards = [];
+                    this.matchedPairs = 0;
+                    this.memoryMoves = 0;
+                    this.isChecking = true;
+
+                    this.previewTimeout = setTimeout(() => {
+                        this.memoryCards.forEach(card => card.flipped = false);
+                        this.isChecking = false;
+
+                        if (this.enableSprintTimer) {
+                            this.timerInterval = setInterval(() => {
+                                if (this.matchedPairs < this.totalPairs) this.sprintSeconds++;
+                            }, 1000);
+                        }
+                    }, 10000);
+                },
 
                 flipCard(card) {
                     if (this.isChecking || card.flipped || card.matched) return;
@@ -854,15 +932,15 @@ formatRawWordsToSections(rawObj) {
         }
     </script>
     <link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#2563eb">
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js')
-        .then(reg => console.log('Service Worker registered:', reg.scope))
-        .catch(err => console.error('Service Worker registration failed:', err));
-    });
-  }
-</script>
+    <meta name="theme-color" content="#2563eb">
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js')
+            .then(reg => console.log('Service Worker registered:', reg.scope))
+            .catch(err => console.error('Service Worker registration failed:', err));
+        });
+      }
+    </script>
 </body>
 </html>
